@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Plate Scanner</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #0f172a;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    video {
+      width: 100%;
+      border-radius: 12px;
+      border: 2px solid #1e293b;
+    }
+
+    canvas {
+      display: none;
+    }
+
+    button {
+      margin-top: 15px;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #22c55e;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    button:active {
+      background: #16a34a;
+    }
+
+    .result {
+      margin-top: 20px;
+      font-size: 28px;
+      font-weight: bold;
+      color: #38bdf8;
+    }
+
+    .loading {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>📷 Number Plate Scanner</h2>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <button onclick="capture()">📸 Capture & Scan</button>
+
+  <div class="loading" id="loading"></div>
+  <div class="result" id="result"></div>
+</div>
+
+<script>
+  const video = document.getElementById("video");
+  const canvas = document.getElementById("canvas");
+  const resultDiv = document.getElementById("result");
+  const loading = document.getElementById("loading");
+
+  const API_URL = "https://cd66-103-49-114-208.ngrok-free.app/ocr"; // change if deployed
+
+  // 🎥 Start camera (rear camera preferred)
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+      video.srcObject = stream;
+    } catch (err) {
+      alert("Camera access denied!");
+      console.error(err);
+    }
+  }
+
+  startCamera();
+
+  // 📸 Capture image and send to API
+  async function capture() {
+    resultDiv.innerText = "";
+    loading.innerText = "Processing...";
+
+    const context = canvas.getContext("2d");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Convert to blob
+    canvas.toBlob(async (blob) => {
+      const formData = new FormData();
+      formData.append("file", blob, "capture.jpg");
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          resultDiv.innerText = data.digits;
+        } else {
+          resultDiv.innerText = "❌ Failed";
+          console.error(data.error);
+        }
+
+      } catch (error) {
+        resultDiv.innerText = "❌ Error";
+        console.error(error);
+      } finally {
+        loading.innerText = "";
+      }
+
+    }, "image/jpeg", 0.95);
+  }
+</script>
+
+</body>
+</html>
